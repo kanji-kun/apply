@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>イベントのお申し込み</title>
+<meta property="og:title" content="イベントのお申し込み">
+<meta property="og:description" content="お名前を入れると、主催者の申込ページに進みます">
+<meta name="robots" content="noindex">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Noto Sans JP',sans-serif;color:#111111;background:#FFFFFF}
+.wrap{max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+header{padding:14px 20px;border-bottom:1px solid #E2E4E0;font-size:13px;color:#555555;min-height:48px;display:flex;align-items:center}
+header b{color:#111111}
+main{flex:1;padding:20px;display:flex;flex-direction:column;gap:16px}
+.tag{align-self:flex-start;font-size:11px;font-weight:700;padding:3px 8px;border-radius:4px;background:#F4F5F3;color:#33415C}
+h1{margin:0;font-size:20px;line-height:1.5}
+.meta{font-size:13px;color:#555555}
+.steps{background:#F4F5F3;border-radius:12px;padding:12px 14px;font-size:12px;color:#555555;line-height:1.7}
+.steps b{display:block;font-size:13px;color:#111111}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#555555}
+input,select{font:inherit;font-size:16px;border:1px solid #CFD3CC;border-radius:10px;padding:12px;color:#111111;background:#FFFFFF}
+.agree{flex-direction:row;gap:8px;align-items:flex-start;line-height:1.6}
+.agree input{width:20px;height:20px;margin:0;flex:none}
+a{color:#0B6E4F}
+footer{padding:12px 20px 24px;border-top:1px solid #E2E4E0;display:flex;flex-direction:column;gap:6px}
+button{font:inherit;border:none;background:#0B6E4F;color:#FFFFFF;border-radius:14px;padding:16px;font-size:16px;font-weight:700;min-height:52px}
+button:disabled{background:#9DB8AC}
+.note{font-size:11px;color:#555555;text-align:center}
+.err{font-size:13px;color:#8A3B12;background:#F7E8E1;border-radius:8px;padding:10px;display:none}
+.center{flex:1;display:flex;align-items:center;justify-content:center;color:#555555;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="center">読み込み中…</div></div>
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbw3X7rfNqiJljCSKInTEVFrCKwcJeDHzZBfgQS7_PTmTxkS1-AORP85-CYLztbeoyQu/exec';
+const code = new URLSearchParams(location.search).get('l') || '';
+const $app = document.getElementById('app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function api(body) {
+  const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'error');
+  return j;
+}
+
+function notFound() {
+  $app.innerHTML = '<main><h1>リンクが見つかりません</h1><p class="meta">紹介してくれた人に、もう一度リンクを送ってもらってください。</p></main>';
+}
+
+async function start() {
+  if (!/^[0-9a-f]{8}$/i.test(code)) return notFound();
+  let d;
+  try { d = (await api({ action: 'studentInfo', code })).info; } catch (e) { return notFound(); }
+  document.title = d.caseName + '｜お申し込み';
+  $app.innerHTML = `
+  <header>${d.partner ? `<span><b>${esc(d.partner)}</b>さんからの紹介</span>` : ''}</header>
+  <main>
+    ${d.kind ? `<span class="tag">${esc(d.kind)}</span>` : ''}
+    <h1>${esc(d.caseName)}</h1>
+    ${d.when || d.area ? `<span class="meta">${esc([d.when, d.area].filter(Boolean).join('・'))}</span>` : ''}
+    <div class="steps"><b>申し込みは2ステップです</b>1. ここで名前などを入力<br>2. 主催者の申込ページで予約</div>
+    <label>氏名（フルネーム）<input id="name" autocomplete="name" placeholder="例：山田 太郎"></label>
+    <label>大学<input id="univ" placeholder="例：関西学院大学"></label>
+    <label>卒業予定<select id="year"><option value="28">2028年卒</option><option value="27">2027年卒</option><option value="29">2029年卒</option><option value="30">2030年卒</option></select></label>
+    <label class="agree"><input type="checkbox" id="agree"> 入力した内容を、申込の確認のために主催者と紹介者に共有することに同意します（<a href="privacy.html" target="_blank">プライバシーポリシー</a>）</label>
+    <div class="err" id="err"></div>
+  </main>
+  <footer>
+    <button id="go">申込ページへ進む</button>
+    <a id="fallback" style="display:none;text-align:center;font-size:14px;font-weight:700;padding:10px">開かない場合はこちらを押してください</a>
+    <span class="note">次の画面で主催者の申込ページが開きます</span>
+  </footer>`;
+  document.getElementById('go').onclick = submit;
+}
+
+async function submit() {
+  const st = { name: document.getElementById('name').value.trim(), univ: document.getElementById('univ').value.trim(), year: document.getElementById('year').value };
+  const err = document.getElementById('err'), b = document.getElementById('go');
+  const show = m => { err.textContent = m; err.style.display = 'block'; };
+  if (!st.name || !st.univ) return show('氏名と大学を入れてください');
+  if (!document.getElementById('agree').checked) return show('同意にチェックを入れてください');
+  b.disabled = true; b.textContent = '送信中…'; err.style.display = 'none';
+  try {
+    const { url } = await api({ action: 'studentSubmit', code, student: st });
+    b.textContent = '申込ページを開いています…';
+    const a = document.getElementById('fallback'); a.href = url; a.style.display = 'block';
+    location.href = url;
+  } catch (e) {
+    b.disabled = false; b.textContent = '申込ページへ進む';
+    show('うまく送れませんでした。もう一度押してください（' + e.message + '）');
+  }
+}
+start();
+</script>
+</body>
+</html>
