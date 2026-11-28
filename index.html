@@ -29,6 +29,10 @@ button{font:inherit;border:none;background:#0B6E4F;color:#FFFFFF;border-radius:1
 button:disabled{background:#9DB8AC}
 .note{font-size:11px;color:#555555;text-align:center}
 .err{font-size:13px;color:#8A3B12;background:#F7E8E1;border-radius:8px;padding:10px;display:none}
+.facts{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.facts div{display:flex;gap:10px}.facts b{flex:none;width:56px;font-size:12px;color:#555555;padding-top:2px}
+.detail{border:1px solid #E2E4E0;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.detail b{font-size:13px}.pre{white-space:pre-wrap;font-size:14px;line-height:1.75;color:#111111;word-break:break-word}
 .center{flex:1;display:flex;align-items:center;justify-content:center;color:#555555;font-size:13px}
 </style>
 </head>
@@ -61,7 +65,8 @@ async function start() {
   <main>
     ${d.kind ? `<span class="tag">${esc(d.kind)}</span>` : ''}
     <h1>${esc(d.caseName)}</h1>
-    ${d.when || d.area ? `<span class="meta">${esc([d.dates && d.dates.length > 1 ? '日程は下で選べます' : d.when, d.area].filter(Boolean).join('・'))}</span>` : ''}
+    ${d.when || d.area ? `<div class="facts">${d.when ? `<div><b>日程</b><span>${esc(d.when)}</span></div>` : ''}${d.area ? `<div><b>エリア</b><span>${esc(d.area)}</span></div>` : ''}</div>` : ''}
+    ${d.note ? `<div class="detail"><b>イベントの詳細</b><div class="pre">${esc(d.note)}</div></div>` : ''}
     <div class="steps"><b>申し込みは2ステップです</b>1. ここで名前などを入力<br>2. 主催者の申込ページで予約</div>
     ${d.dates && d.dates.length > 1 ? `<label>参加する日程<select id="date"><option value="">選んでください</option>${d.dates.map(x => `<option value="${esc(x.date)}">${esc(x.label)}</option>`).join('')}</select></label>` : ''}
     <label>氏名（フルネーム）<input id="name" autocomplete="name" placeholder="例：山田 太郎"></label>
