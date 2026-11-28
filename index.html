@@ -61,8 +61,9 @@ async function start() {
   <main>
     ${d.kind ? `<span class="tag">${esc(d.kind)}</span>` : ''}
     <h1>${esc(d.caseName)}</h1>
-    ${d.when || d.area ? `<span class="meta">${esc([d.when, d.area].filter(Boolean).join('・'))}</span>` : ''}
+    ${d.when || d.area ? `<span class="meta">${esc([d.dates && d.dates.length > 1 ? '日程は下で選べます' : d.when, d.area].filter(Boolean).join('・'))}</span>` : ''}
     <div class="steps"><b>申し込みは2ステップです</b>1. ここで名前などを入力<br>2. 主催者の申込ページで予約</div>
+    ${d.dates && d.dates.length > 1 ? `<label>参加する日程<select id="date"><option value="">選んでください</option>${d.dates.map(x => `<option value="${esc(x.date)}">${esc(x.label)}</option>`).join('')}</select></label>` : ''}
     <label>氏名（フルネーム）<input id="name" autocomplete="name" placeholder="例：山田 太郎"></label>
     <label>大学<input id="univ" placeholder="例：関西学院大学"></label>
     <label>卒業予定<select id="year"><option value="28">2028年卒</option><option value="27">2027年卒</option><option value="29">2029年卒</option><option value="30">2030年卒</option></select></label>
@@ -79,9 +80,12 @@ async function start() {
 
 async function submit() {
   const st = { name: document.getElementById('name').value.trim(), univ: document.getElementById('univ').value.trim(), year: document.getElementById('year').value };
+  const dsel = document.getElementById('date');
+  if (dsel) st.date = dsel.value;
   const err = document.getElementById('err'), b = document.getElementById('go');
   const show = m => { err.textContent = m; err.style.display = 'block'; };
   if (!st.name || !st.univ) return show('氏名と大学を入れてください');
+  if (dsel && !st.date) return show('参加する日程を選んでください');
   if (!document.getElementById('agree').checked) return show('同意にチェックを入れてください');
   b.disabled = true; b.textContent = '送信中…'; err.style.display = 'none';
   try {
