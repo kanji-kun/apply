@@ -92,6 +92,7 @@ function renderForm() {
     ${D.agent
       ? '<div class="steps"><b>申し込みは3ステップです</b>1. ここで名前などを入力<br>2. 予約ページで面談の日程を予約<br>3. 予約した日時をここに入力</div>'
       : '<div class="steps"><b>申し込みは2ステップです</b>1. ここで名前などを入力<br>2. 主催者の申込ページで予約</div>'}
+    ${D.range ? `<label>参加する日<input type="date" id="date" min="${esc(D.range.start)}" max="${esc(D.range.end)}" value="${D.range.start === D.range.end ? esc(D.range.start) : ''}"></label>` : ''}
     ${D.dates && D.dates.length > 1 ? `<label>参加する日程<select id="date"><option value="">選んでください</option>${D.dates.map(x => `<option value="${esc(x.date)}">${esc(x.label)}</option>`).join('')}</select></label>` : ''}
     <label>氏名（フルネーム）<input id="name" autocomplete="name" placeholder="例：山田 太郎"></label>
     <label>大学<input id="univ" placeholder="例：関西学院大学"></label>
