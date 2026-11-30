@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>イベントのお申し込み</title>
-<meta property="og:title" content="イベントのお申し込み">
-<meta property="og:description" content="お名前を入れると、主催者の申込ページに進みます">
+<title>お申し込み</title>
+<meta property="og:title" content="お申し込み">
+<meta property="og:description" content="お名前を入れると、申込ページに進みます">
 <meta name="robots" content="noindex">
 <style>
 *{box-sizing:border-box}
@@ -34,6 +34,12 @@ button:disabled{background:#9DB8AC}
 .detail{border:1px solid #E2E4E0;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .detail b{font-size:13px}.pre{white-space:pre-wrap;font-size:14px;line-height:1.75;color:#111111;word-break:break-word}
 .center{flex:1;display:flex;align-items:center;justify-content:center;color:#555555;font-size:13px}
+.prog{display:flex;gap:6px}.prog i{flex:1;height:4px;border-radius:2px;background:#E2E4E0}.prog i.on{background:#0B6E4F}
+.big-link{display:flex;align-items:center;justify-content:center;background:#0B6E4F;color:#FFFFFF;border-radius:14px;padding:16px;font-size:16px;font-weight:700;min-height:52px;text-decoration:none;text-align:center}
+.ghost{font:inherit;border:1px solid #CFD3CC;background:#FFFFFF;color:#111111;border-radius:14px;padding:14px;font-size:15px;font-weight:700;min-height:50px}
+.row2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px}
+.ok{background:#E3F1EA;border-radius:12px;padding:14px;font-size:13px;color:#1E4D3B;line-height:1.7}.ok b{display:block;font-size:15px;color:#0B6E4F}
+.link{font-size:13px;text-align:center;padding:8px;color:#0B6E4F;background:none;border:none;font:inherit;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -55,20 +61,38 @@ function notFound() {
   $app.innerHTML = '<main><h1>リンクが見つかりません</h1><p class="meta">紹介してくれた人に、もう一度リンクを送ってもらってください。</p></main>';
 }
 
+// 途中の状態（エージェント案件：申込→予約→日時入力）をこの端末に覚えておく
+const KEY = 'cl_apply_' + code;
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+const save = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} };
+const clear = () => { try { localStorage.removeItem(KEY); } catch (e) {} };
+let D = null;
+
+function head(step) {
+  return `<header>${D.partner ? `<span><b>${esc(D.partner)}</b>さんからの紹介</span>` : ''}</header>` +
+    (D.agent ? `<div style="padding:12px 20px 0"><div class="prog">${[1, 2, 3].map(i => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div></div>` : '');
+}
+
 async function start() {
   if (!/^[0-9a-f]{8}$/i.test(code)) return notFound();
-  let d;
-  try { d = (await api({ action: 'studentInfo', code })).info; } catch (e) { return notFound(); }
-  document.title = d.caseName + '｜お申し込み';
-  $app.innerHTML = `
-  <header>${d.partner ? `<span><b>${esc(d.partner)}</b>さんからの紹介</span>` : ''}</header>
+  try { D = (await api({ action: 'studentInfo', code })).info; } catch (e) { return notFound(); }
+  document.title = D.caseName + '｜お申し込み';
+  const st = load();
+  if (D.agent && st && st.id && st.ts > Date.now() - 30 * 864e5) return st.at ? renderDone(st) : renderBook(st);
+  renderForm();
+}
+
+function renderForm() {
+  $app.innerHTML = head(1) + `
   <main>
-    ${d.kind ? `<span class="tag">${esc(d.kind)}</span>` : ''}
-    <h1>${esc(d.caseName)}</h1>
-    ${d.when || d.area ? `<div class="facts">${d.when ? `<div><b>日程</b><span>${esc(d.when)}</span></div>` : ''}${d.area ? `<div><b>エリア</b><span>${esc(d.area)}</span></div>` : ''}</div>` : ''}
-    ${d.note ? `<div class="detail"><b>イベントの詳細</b><div class="pre">${esc(d.note)}</div></div>` : ''}
-    <div class="steps"><b>申し込みは2ステップです</b>1. ここで名前などを入力<br>2. 主催者の申込ページで予約</div>
-    ${d.dates && d.dates.length > 1 ? `<label>参加する日程<select id="date"><option value="">選んでください</option>${d.dates.map(x => `<option value="${esc(x.date)}">${esc(x.label)}</option>`).join('')}</select></label>` : ''}
+    ${D.kind ? `<span class="tag">${esc(D.kind)}</span>` : ''}
+    <h1>${esc(D.caseName)}</h1>
+    ${D.when || D.area ? `<div class="facts">${D.when ? `<div><b>日程</b><span>${esc(D.when)}</span></div>` : ''}${D.area ? `<div><b>エリア</b><span>${esc(D.area)}</span></div>` : ''}</div>` : ''}
+    ${D.note ? `<div class="detail"><b>${D.agent ? 'くわしい内容' : 'イベントの詳細'}</b><div class="pre">${esc(D.note)}</div></div>` : ''}
+    ${D.agent
+      ? '<div class="steps"><b>申し込みは3ステップです</b>1. ここで名前などを入力<br>2. 予約ページで面談の日程を予約<br>3. 予約した日時をここに入力</div>'
+      : '<div class="steps"><b>申し込みは2ステップです</b>1. ここで名前などを入力<br>2. 主催者の申込ページで予約</div>'}
+    ${D.dates && D.dates.length > 1 ? `<label>参加する日程<select id="date"><option value="">選んでください</option>${D.dates.map(x => `<option value="${esc(x.date)}">${esc(x.label)}</option>`).join('')}</select></label>` : ''}
     <label>氏名（フルネーム）<input id="name" autocomplete="name" placeholder="例：山田 太郎"></label>
     <label>大学<input id="univ" placeholder="例：関西学院大学"></label>
     <label>卒業予定<select id="year"><option value="28">2028年卒</option><option value="27">2027年卒</option><option value="29">2029年卒</option><option value="30">2030年卒</option></select></label>
@@ -76,9 +100,9 @@ async function start() {
     <div class="err" id="err"></div>
   </main>
   <footer>
-    <button id="go">申込ページへ進む</button>
+    <button id="go">${D.agent ? '次へ（予約ページへ）' : '申込ページへ進む'}</button>
     <a id="fallback" style="display:none;text-align:center;font-size:14px;font-weight:700;padding:10px">開かない場合はこちらを押してください</a>
-    <span class="note">次の画面で主催者の申込ページが開きます</span>
+    <span class="note">${D.agent ? '次の画面で予約ページを開きます' : '次の画面で主催者の申込ページが開きます'}</span>
   </footer>`;
   document.getElementById('go').onclick = submit;
 }
@@ -94,14 +118,96 @@ async function submit() {
   if (!document.getElementById('agree').checked) return show('同意にチェックを入れてください');
   b.disabled = true; b.textContent = '送信中…'; err.style.display = 'none';
   try {
-    const { url } = await api({ action: 'studentSubmit', code, student: st });
+    const out = await api({ action: 'studentSubmit', code, student: st });
+    if (out.agent && out.id) {
+      const v = { id: out.id, url: out.url, name: st.name, ts: Date.now() };
+      save(v); renderBook(v);
+      return;
+    }
     b.textContent = '申込ページを開いています…';
-    const a = document.getElementById('fallback'); a.href = url; a.style.display = 'block';
-    location.href = url;
+    const a = document.getElementById('fallback'); a.href = out.url; a.style.display = 'block';
+    location.href = out.url;
   } catch (e) {
-    b.disabled = false; b.textContent = '申込ページへ進む';
+    b.disabled = false; b.textContent = D.agent ? '次へ（予約ページへ）' : '申込ページへ進む';
     show('うまく送れませんでした。もう一度押してください（' + e.message + '）');
   }
+}
+
+// 2ページ目：予約ページを開く
+function renderBook(v) {
+  $app.innerHTML = head(2) + `
+  <main>
+    <span class="tag">ステップ2／3</span>
+    <h1>面談の日程を予約してください</h1>
+    <p class="meta" style="margin:0;line-height:1.7">下のボタンから予約ページを開いて、面談の日程を予約してください。LINEの友だち追加から担当の方とやりとりして日程を決める場合もあります。</p>
+    <a class="big-link" href="${esc(v.url)}" target="_blank" rel="noopener">予約ページを開く</a>
+    <div class="steps"><b>予約できたら、この画面に戻ってきてください</b>予約した日時を入力するまでが申し込みです。画面を閉じてしまっても、同じリンクを開き直せばこの画面から続けられます。</div>
+  </main>
+  <footer>
+    <button id="next">予約できた → 日時を入力する</button>
+    <button class="link" id="later">まだ日程が決まっていない</button>
+  </footer>`;
+  document.getElementById('next').onclick = () => renderAt(v);
+  document.getElementById('later').onclick = () => {
+    $app.innerHTML = head(2) + `<main><h1>日程が決まったら、もう一度このリンクを開いてください</h1>
+      <p class="meta" style="line-height:1.7">${esc(v.name)}さんの申し込みは途中まで受け付けています。担当の方と日程が決まったら、同じリンクを開いて予約日時を入力してください。</p>
+      <a class="big-link" href="${esc(v.url)}" target="_blank" rel="noopener">予約ページをもう一度開く</a>
+      <button class="ghost" id="back2">日程が決まった → 日時を入力する</button></main>`;
+    document.getElementById('back2').onclick = () => renderAt(v);
+  };
+}
+
+// 3ページ目：予約した日時を入力
+function renderAt(v) {
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const times = [];
+  for (let h = 8; h <= 22; h++) for (const m of ['00', '15', '30', '45']) { if (h === 22 && m !== '00') break; times.push(('0' + h).slice(-2) + ':' + m); }
+  const cur = v.at || '';
+  $app.innerHTML = head(3) + `
+  <main>
+    <span class="tag">ステップ3／3</span>
+    <h1>予約した日時を入力してください</h1>
+    <p class="meta" style="margin:0">面談（予約）の日付と開始時間を選んでください。</p>
+    <div class="row2">
+      <label>日付<input type="date" id="d" min="${today}" value="${esc(cur.slice(0, 10))}"></label>
+      <label>開始時間<select id="t"><option value="">選んでください</option>${times.map(t => `<option ${cur.slice(11, 16) === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    </div>
+    <div class="err" id="err"></div>
+  </main>
+  <footer>
+    <button id="send">この日時で送信する</button>
+    <button class="link" id="back">予約ページに戻る</button>
+  </footer>`;
+  document.getElementById('back').onclick = () => renderBook(v);
+  document.getElementById('send').onclick = async () => {
+    const d = document.getElementById('d').value, t = document.getElementById('t').value;
+    const err = document.getElementById('err'), b = document.getElementById('send');
+    const show = m => { err.textContent = m; err.style.display = 'block'; };
+    if (!d || !t) return show('日付と開始時間を選んでください');
+    b.disabled = true; b.textContent = '送信中…'; err.style.display = 'none';
+    try {
+      const at = d + 'T' + t;
+      await api({ action: 'studentBooking', code, id: v.id, at });
+      v.at = at; save(v); renderDone(v);
+    } catch (e) {
+      b.disabled = false; b.textContent = 'この日時で送信する';
+      show(e.message.indexOf('すでに受け付け済み') >= 0 ? e.message : 'うまく送れませんでした。もう一度押してください（' + e.message + '）');
+    }
+  };
+}
+
+function renderDone(v) {
+  const x = new Date(v.at + ':00+09:00');
+  const label = (x.getMonth() + 1) + '/' + x.getDate() + '（' + '日月火水木金土'[x.getDay()] + '）' + v.at.slice(11, 16) + '〜';
+  $app.innerHTML = head(3) + `
+  <main>
+    <div class="ok"><b>申し込みが完了しました</b>${esc(v.name)}さん、予約日時 ${esc(label)} で受け付けました。当日は担当の方からの案内に沿って参加してください。</div>
+    <h1 style="font-size:17px">${esc(D.caseName)}</h1>
+    <button class="ghost" id="chg">予約日時を直す</button>
+    <button class="link" id="other">別の人として申し込む</button>
+  </main>`;
+  document.getElementById('chg').onclick = () => renderAt(v);
+  document.getElementById('other').onclick = () => { clear(); renderForm(); };
 }
 start();
 </script>
